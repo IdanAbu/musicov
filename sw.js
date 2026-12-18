@@ -1,12 +1,10 @@
 // Musicov service worker: keeps the app itself available offline.
 // Songs live in IndexedDB on the device, so they are not cached here.
-const V = 'musicov-v2';
+const V = 'musicov-v3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/util.js', './js/store.js', './js/tags.js', './js/lyrics.js', './js/online.js', './js/player.js', './js/demo.js',
-  './fonts/assistant-hebrew-wght-normal.woff2', './fonts/assistant-latin-wght-normal.woff2',
-  './fonts/frank-ruhl-libre-hebrew-wght-normal.woff2', './fonts/frank-ruhl-libre-latin-wght-normal.woff2',
-  './fonts/great-vibes-latin-400-normal.woff2',
+  './js/app.js', './js/util.js', './js/store.js', './js/tags.js', './js/lyrics.js', './js/online.js', './js/player.js',
+  './fonts/heebo-hebrew-wght-normal.woff2', './fonts/heebo-latin-wght-normal.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg', './icons/logo.svg', './icons/apple-touch-icon.png',
 ];
 

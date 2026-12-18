@@ -1,15 +1,15 @@
 {
   "name": "Musicov",
   "short_name": "Musicov",
-  "description": "נגן המוזיקה האישי שלך: כל שיר מכל העולם, פלייליסטים, מילים ושירים מהטלפון.",
+  "description": "המוזיקה שלך: כל שיר מ־YouTube במלואו, פלייליסטים, שירים שאהבת, מילים ושירים מהטלפון.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0a0b",
-  "theme_color": "#0a0a0b",
+  "background_color": "#121212",
+  "theme_color": "#121212",
   "categories": [
     "music",
     "entertainment"

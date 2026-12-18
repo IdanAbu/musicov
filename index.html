@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Musicov</title>
-<meta name="claude:search" content="Musicov is a personal Hebrew music player app with a dark, luxurious look in black and champagne gold and a handwritten signature logo. You add songs from your phone, build playlists with your own cover images, search your library and read synced lyrics that follow the song. It has a floating dock, a mini player with a progress ring and a full-screen now-playing view tinted by the album art. Also known as an MP3 player, music library or Spotify-like music app.">
+<meta name="claude:search" content="Musicov is a personal Hebrew music app in a dark, Spotify-inspired style with a green accent. You search any song or artist, play full songs through the official YouTube player, browse genres such as Israeli, Mizrahi, trance and DJ sets, build playlists, keep favorites, read synced lyrics and add your own music files. It has a home screen with quick tiles and shelves, a library with filter chips and a full-screen player tinted by the album art. Also known as a music streaming app, MP3 player or YouTube music player.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#121212">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Musicov">
@@ -14,9 +14,8 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/assistant-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/frank-ruhl-libre-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/great-vibes-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/heebo-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/heebo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -65,34 +64,46 @@
   <symbol id="i-key" viewBox="0 0 24 24"><path d="M12.65 10A6 6 0 1 0 7 18a6 6 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM9.5 16.5v-9l7 4.5-7 4.5z"/></symbol>
+  <symbol id="i-homef" viewBox="0 0 24 24"><path d="M12.5 3.25a.8.8 0 0 0-1 0L3 10.1V20a1 1 0 0 0 1 1h5.5v-6.5h5V21H20a1 1 0 0 0 1-1v-9.9z"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 3h2.2v18H4zm5 0h2.2v18H9zm5.2.6 2.1-.6 4.7 17.4-2.1.6z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></symbol>
 </svg>
 
 <div id="app">
   <nav id="nav" aria-label="ניווט ראשי">
-    <div class="brand"><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><b class="wm">Musicov</b></div>
-    <button type="button" data-act="tab" data-to="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>בית</span></button>
+    <div class="brand"><span class="logo"><svg class="i"><use href="#i-logo"/></svg></span><b>Musicov</b></div>
+    <button type="button" data-act="tab" data-to="home"><svg class="i off" aria-hidden="true"><use href="#i-home"/></svg><svg class="i onn" aria-hidden="true"><use href="#i-homef"/></svg><span>בית</span></button>
     <button type="button" data-act="tab" data-to="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>חיפוש</span></button>
-    <button type="button" data-act="tab" data-to="library"><svg class="i" aria-hidden="true"><use href="#i-library"/></svg><span>ספרייה</span></button>
+    <button type="button" data-act="tab" data-to="library"><svg class="i" aria-hidden="true"><use href="#i-lib"/></svg><span>הספרייה שלך</span></button>
     <div class="navpls" id="navPls"></div>
   </nav>
   <main id="main">
-    <div id="view"><div class="boot"><span class="logo big"><svg class="i"><use href="#i-logo"/></svg></span><p class="wm">Musicov</p></div></div>
+    <div id="view"><div class="boot"><span class="logo big"><svg class="i"><use href="#i-logo"/></svg></span><p>Musicov</p></div></div>
   </main>
 </div>
 
 <div id="mini" hidden>
+  <span class="m-bar" dir="ltr"><i id="mBar"></i></span>
   <button type="button" class="m-open" data-act="np-open" aria-label="פתיחת הנגן">
     <span class="art sm" id="mArt"></span>
     <span class="tx"><span class="t1" id="mT" dir="auto"></span><span class="t2" id="mA" dir="auto"></span></span>
   </button>
-  <div class="m-btns" dir="ltr">
-    <button type="button" class="ib m-prev" data-act="prev" aria-label="השיר הקודם"><svg class="i"><use href="#i-prev"/></svg></button>
-    <button type="button" class="ib m-play" data-act="toggle" aria-label="נגן או השהה"><svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="rt" cx="22" cy="22" r="20"/><circle class="rp" id="mRing" cx="22" cy="22" r="20"/></svg><svg class="i pi"><use href="#i-play"/></svg></button>
-    <button type="button" class="ib m-next" data-act="next" aria-label="השיר הבא"><svg class="i"><use href="#i-next"/></svg></button>
+  <button type="button" class="ib fav m-fav" data-act="fav" aria-label="אהבתי"><svg class="i"><use href="#i-heart"/></svg></button>
+  <div class="m-ctl" dir="ltr">
+    <div class="m-btns">
+      <button type="button" class="ib m-wide" data-act="shuffle" id="mSh" aria-label="ערבוב"><svg class="i"><use href="#i-shuffle"/></svg></button>
+      <button type="button" class="ib m-wide" data-act="prev" aria-label="השיר הקודם"><svg class="i"><use href="#i-prev"/></svg></button>
+      <button type="button" class="ib m-play" data-act="toggle" aria-label="נגן או השהה"><svg class="i pi"><use href="#i-play"/></svg></button>
+      <button type="button" class="ib m-wide" data-act="next" aria-label="השיר הבא"><svg class="i"><use href="#i-next"/></svg></button>
+      <button type="button" class="ib m-wide" data-act="repeat" id="mRp" aria-label="חזרה"><svg class="i"><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="m-prog m-wide"><span id="mCur">0:00</span><input type="range" class="rng" id="mSeek" min="0" max="1000" value="0" step="1" aria-label="מיקום בשיר"><span id="mDur">0:00</span></div>
   </div>
-  <div class="m-prog" dir="ltr"><span id="mCur">0:00</span><input type="range" class="rng" id="mSeek" min="0" max="1000" value="0" step="1" aria-label="מיקום בשיר"><span id="mDur">0:00</span></div>
-  <div class="m-vol" dir="ltr"><svg class="i"><use href="#i-vol0"/></svg><input type="range" class="rng" id="mVol" min="0" max="100" value="100" aria-label="עוצמת קול"><svg class="i"><use href="#i-vol"/></svg></div>
-  <span class="m-bar"><i id="mBar"></i></span>
+  <div class="m-side m-wide" dir="ltr">
+    <button type="button" class="ib" data-act="np-open-ly" aria-label="מילים"><svg class="i"><use href="#i-lyrics"/></svg></button>
+    <button type="button" class="ib" data-act="np-open-q" aria-label="הבא בתור"><svg class="i"><use href="#i-queue"/></svg></button>
+    <svg class="i sm"><use href="#i-vol"/></svg><input type="range" class="rng" id="mVol" min="0" max="100" value="100" aria-label="עוצמת קול">
+  </div>
 </div>
 
 <section id="np" aria-hidden="true" aria-label="מתנגן עכשיו">
@@ -100,7 +111,7 @@
   <div class="np-in">
     <div class="np-top">
       <button type="button" class="ib" data-act="np-close" aria-label="סגירת הנגן"><svg class="i"><use href="#i-down"/></svg></button>
-      <span class="grab"></span>
+      <div class="np-ctx"><span>מתנגן מתוך</span><b id="npCtx" dir="auto">Musicov</b></div>
       <button type="button" class="ib" data-act="np-more" aria-label="אפשרויות לשיר"><svg class="i"><use href="#i-more"/></svg></button>
     </div>
     <div class="np-head">
@@ -122,15 +133,15 @@
         <div class="np-times"><span id="tCur">0:00</span><span id="tRem">-0:00</span></div>
       </div>
       <div class="np-btns" dir="ltr">
+        <button type="button" class="ib" data-act="shuffle" id="bSh" aria-label="ערבוב"><svg class="i"><use href="#i-shuffle"/></svg></button>
         <button type="button" class="ib big" data-act="prev" aria-label="השיר הקודם"><svg class="i"><use href="#i-prev"/></svg></button>
         <button type="button" class="ib huge" data-act="toggle" id="npPlay" aria-label="נגן או השהה"><svg class="i pi"><use href="#i-play"/></svg></button>
         <button type="button" class="ib big" data-act="next" aria-label="השיר הבא"><svg class="i"><use href="#i-next"/></svg></button>
+        <button type="button" class="ib" data-act="repeat" id="bRp" aria-label="חזרה"><svg class="i"><use href="#i-repeat"/></svg></button>
       </div>
       <div class="np-vol" dir="ltr"><svg class="i"><use href="#i-vol0"/></svg><input type="range" class="rng" id="vol" min="0" max="100" value="100" aria-label="עוצמת קול"><svg class="i"><use href="#i-vol"/></svg></div>
       <div class="np-foot">
         <button type="button" class="ib" data-act="np-mode" data-m="ly" id="bLy" aria-label="מילים"><svg class="i"><use href="#i-lyrics"/></svg></button>
-        <button type="button" class="ib" data-act="shuffle" id="bSh" aria-label="ערבוב"><svg class="i"><use href="#i-shuffle"/></svg></button>
-        <button type="button" class="ib" data-act="repeat" id="bRp" aria-label="חזרה"><svg class="i"><use href="#i-repeat"/></svg></button>
         <button type="button" class="ib" data-act="np-mode" data-m="q" id="bQ" aria-label="הבא בתור"><svg class="i"><use href="#i-queue"/></svg></button>
       </div>
     </div>

@@ -1,16 +1,16 @@
-// Musicov — online sources: iTunes Search API (catalog + 30s previews),
-// Audius (free full-length tracks from independent artists) and LRCLIB (lyrics).
+// Musicov — online sources.
+// YouTube (main source): search and trending through the YouTube Data API with the person's own key,
+// playback through the official embedded player. Nothing is downloaded or stored.
+// iTunes Search API: instant song/artist search, album pages and real album covers.
+// LRCLIB: lyrics.
 import { norm } from './util.js';
 
-const APP = 'Musicov';
-const AU = 'https://api.audius.co/v1';
 export const state = { allowed: true, blocked: false, country: 'IL' };
-
 export function setAllowed(v) { state.allowed = !!v; }
 export const enabled = () => state.allowed && !state.blocked && navigator.onLine !== false;
 
 addEventListener('securitypolicyviolation', e => {
-  if (/itunes|lrclib|audius|applemarketingtools/.test(e.blockedURI || '')) state.blocked = true;
+  if (/itunes|lrclib|googleapis|youtube|applemarketingtools/.test(e.blockedURI || '')) state.blocked = true;
 });
 
 const enc = encodeURIComponent;
@@ -41,11 +41,11 @@ function jsonp(url, ms = 10000) {
   });
 }
 
+/* ---------------- iTunes catalog ---------------- */
 async function itunes(path) {
   const url = 'https://itunes.apple.com/' + path;
-  try { return await json(url); } catch (e) { return await jsonp(url); }
+  try { return await json(url); } catch { return await jsonp(url); }
 }
-
 const big = u => (u ? u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg') : '');
 
 export function itTrack(r) {
@@ -58,12 +58,10 @@ export function itTrack(r) {
     trackNo: r.trackNumber, disc: r.discNumber, link: r.trackViewUrl || '',
   };
 }
+const songsOf = d => (d?.results || []).filter(r => r.wrapperType === 'track' && r.kind === 'song').map(itTrack);
 
-const songsOf = d => (d?.results || []).filter(r => r.wrapperType === 'track' && r.kind === 'song' && r.previewUrl).map(itTrack);
-
-export async function searchSongs(q) {
-  const d = await itunes(`search?term=${enc(q)}&media=music&entity=song&limit=60&country=${state.country}`);
-  return songsOf(d);
+export async function searchSongs(q, limit = 40) {
+  return songsOf(await itunes(`search?term=${enc(q)}&media=music&entity=song&limit=${limit}&country=${state.country}`));
 }
 
 export async function album(cid) {
@@ -75,7 +73,7 @@ export async function album(cid) {
   return {
     name: col?.collectionName || tracks[0]?.album || '', artist: col?.artistName || tracks[0]?.artist || '',
     aid: col?.artistId || tracks[0]?.aid, year: (col?.releaseDate || '').slice(0, 4), genre: col?.primaryGenreName || '',
-    artUrl: big(col?.artworkUrl100) || tracks[0]?.artUrl || '', link: col?.collectionViewUrl || '', tracks,
+    artUrl: big(col?.artworkUrl100) || tracks[0]?.artUrl || '', tracks,
   };
 }
 
@@ -91,7 +89,7 @@ export async function artist(aid) {
   const albums = (ad?.results || []).filter(r => r.wrapperType === 'collection').map(r => ({
     cid: r.collectionId, name: r.collectionName, artist: r.artistName, year: (r.releaseDate || '').slice(0, 4), artUrl: big(r.artworkUrl100),
   }));
-  return { name: info?.artistName || songs[0]?.artist || '', link: info?.artistLinkUrl || '', songs, albums };
+  return { name: info?.artistName || songs[0]?.artist || '', songs, albums };
 }
 
 export async function charts() {
@@ -104,26 +102,130 @@ export async function charts() {
   return ids.map(id => map.get('it' + id)).filter(Boolean);
 }
 
-/* Audius: full songs that artists published for free */
-function auTrack(t) {
+// The real album cover for a song (used for YouTube songs, whose own picture is a video frame).
+export async function findCover(artistName, title) {
+  const wt = norm(title), wa = norm(artistName);
+  if (!wt) return null;
+  const list = await searchSongs([artistName, title].filter(Boolean).join(' '), 8);
+  const hit = list.find(r => {
+    const rt = norm(r.title), ra = norm(r.artist);
+    const titleOk = rt === wt || rt.startsWith(wt) || wt.startsWith(rt);
+    const artistOk = !wa || ra.includes(wa) || wa.includes(ra);
+    return titleOk && artistOk;
+  });
+  return hit ? { artUrl: hit.artUrl, album: hit.album, year: hit.year } : null;
+}
+
+/* ---------------- YouTube ---------------- */
+const YTA = 'https://www.googleapis.com/youtube/v3/';
+const decode = v => (v && /[&<]/.test(v) ? new DOMParser().parseFromString(v, 'text/html').documentElement.textContent : v || '');
+const usage = { add: () => {} };
+export function onUsage(f) { usage.add = f; }
+
+async function gapi(url, cost, ms = 12000) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: c.signal });
+    let d = null;
+    try { d = await r.json(); } catch { d = null; }
+    if (!r.ok) {
+      const reason = d?.error?.errors?.[0]?.reason || d?.error?.status || 'HTTP ' + r.status;
+      const e = new Error(reason);
+      e.reason = reason;
+      e.status = r.status;
+      throw e;
+    }
+    usage.add(cost);
+    return d;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const thumb = th => (th?.maxres?.url || th?.high?.url || th?.medium?.url || th?.default?.url || '');
+export const isoDur = s => {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s || '');
+  return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;
+};
+
+export function ytTrack(it) {
+  let title = it.title || '';
+  let artistName = (it.channel || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+  title = title
+    .replace(/\s*[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|clip|קליפ|רשמי|\bhd\b|4k|m\/v)[^)\]]*[)\]]/gi, '')
+    .replace(/\s*\|\s*[^|]*(official|video|audio|lyric|clip|קליפ|רשמי|prod|\bhd\b|4k)[^|]*$/i, '')
+    .trim();
+  const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (m) { artistName = m[1].trim(); title = m[2].trim(); }
   return {
-    id: 'au' + t.id, src: 'audius', full: true,
-    title: t.title || '', artist: t.user?.name || '', album: '',
-    artUrl: t.artwork?.['480x480'] || t.artwork?.['1000x1000'] || t.artwork?.['150x150'] || '',
-    duration: t.duration || 0, url: `${AU}/tracks/${enc(t.id)}/stream?app_name=${APP}`,
-    genre: t.genre || '', link: t.permalink ? 'https://audius.co' + t.permalink : '',
+    id: 'yt' + it.vid, src: 'yt', vid: it.vid, title: title || it.title, artist: artistName, album: '',
+    artUrl: it.thumb, duration: it.dur || 0, link: 'https://www.youtube.com/watch?v=' + it.vid,
   };
 }
-const auList = d => (d?.data || []).filter(t => t && t.id && t.is_streamable !== false && !t.is_stream_gated).map(auTrack);
 
-export async function audiusSearch(q) {
-  return auList(await json(`${AU}/tracks/search?query=${enc(q)}&app_name=${APP}`)).slice(0, 20);
-}
-export async function audiusTrending(genre) {
-  return auList(await json(`${AU}/tracks/trending?app_name=${APP}&time=week${genre ? '&genre=' + enc(genre) : ''}`)).slice(0, 40);
+export async function ytCheckKey(key) {
+  await gapi(`${YTA}videos?part=id&id=jNQXAC9IVRw&key=${enc(key)}`, 1);
+  return true;
 }
 
-/* LRCLIB lyrics */
+// Search YouTube (100 quota units). opts: { long: DJ sets over 20 minutes, music: Music category only, page }
+export async function ytSearch(q, key, opts = {}) {
+  const max = opts.max || 20;
+  let u = `${YTA}search?part=snippet&type=video&videoEmbeddable=true&maxResults=${max}&q=${enc(q)}&key=${enc(key)}`;
+  if (opts.music) u += '&videoCategoryId=10';
+  if (opts.long) u += '&videoDuration=long';
+  if (opts.page) u += '&pageToken=' + enc(opts.page);
+  if (opts.region) u += '&regionCode=' + enc(opts.region);
+  const d = await gapi(u, 100);
+  const items = (d?.items || []).filter(i => i.id?.videoId).map(i => ({
+    vid: i.id.videoId, title: decode(i.snippet?.title), channel: decode(i.snippet?.channelTitle),
+    thumb: thumb(i.snippet?.thumbnails), live: i.snippet?.liveBroadcastContent === 'live',
+  })).filter(i => !i.live);
+  return { items, next: d?.nextPageToken || '' };
+}
+
+// Lengths of up to 50 videos (1 quota unit).
+export async function ytDurations(ids, key) {
+  const m = new Map();
+  if (!ids.length) return m;
+  const d = await gapi(`${YTA}videos?part=contentDetails,status&id=${ids.slice(0, 50).map(enc).join(',')}&key=${enc(key)}`, 1);
+  for (const v of d?.items || []) m.set(v.id, { dur: isoDur(v.contentDetails?.duration), embeddable: v.status?.embeddable !== false });
+  return m;
+}
+
+// The most popular music videos right now in a country (1 quota unit).
+export async function ytTrending(key, region = 'IL', max = 30) {
+  const d = await gapi(`${YTA}videos?part=snippet,contentDetails,status&chart=mostPopular&videoCategoryId=10&regionCode=${enc(region)}&maxResults=${max}&key=${enc(key)}`, 1);
+  return (d?.items || []).filter(v => v.status?.embeddable !== false).map(v => ytTrack({
+    vid: v.id, title: decode(v.snippet?.title), channel: decode(v.snippet?.channelTitle),
+    thumb: thumb(v.snippet?.thumbnails), dur: isoDur(v.contentDetails?.duration),
+  }));
+}
+
+const OFF = /\b(live|cover|karaoke|instrumental|remix|8d|slowed|sped ?up|reverb|nightcore|reaction|lyrics? video)\b|הופעה|קריוקי|קאבר|רמיקס/i;
+// Finds the official recording of a catalog song (100 quota units); best matches first.
+export async function ytResolve(t, key) {
+  const q = [t.artist, t.title].filter(Boolean).join(' ');
+  const { items } = await ytSearch(q, key, { max: 6, music: true });
+  return rankFor(t, items).slice(0, 4).map(x => x.vid);
+}
+export function rankFor(t, items) {
+  const wt = norm(t.title), wa = norm(t.artist);
+  const score = (it, i) => {
+    const ti = norm(it.title), ch = norm(it.channel);
+    let s = -i * 0.3;
+    if (/\s-\sTopic$/i.test(it.channel)) s += 4;
+    if (/official audio|audio oficial|אודיו/i.test(it.title)) s += 2;
+    if (wt && ti.includes(wt)) s += 3;
+    if (wa && (ti.includes(wa) || ch.includes(wa))) s += 2;
+    if (OFF.test(it.title) && !OFF.test(t.title || '')) s -= 5;
+    return s;
+  };
+  return items.map((it, i) => [score(it, i), it]).filter(x => x[0] > -1.5).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+}
+
+/* ---------------- LRCLIB lyrics ---------------- */
 export async function lrclib(t) {
   const base = 'https://lrclib.net/api/';
   const qs = `artist_name=${enc(t.artist || '')}&track_name=${enc(t.title || '')}`;
@@ -138,72 +240,4 @@ export async function lrclib(t) {
   if (!r) return null;
   if (r.instrumental && !r.plainLyrics) return { instrumental: true, src: 'lrclib' };
   return { synced: r.syncedLyrics || '', plain: r.plainLyrics || '', src: 'lrclib' };
-}
-
-/* YouTube: search with the person's own free API key; playback uses the official embedded player */
-const YTA = 'https://www.googleapis.com/youtube/v3/';
-const decode = v => (v && /[&<]/.test(v) ? new DOMParser().parseFromString(v, 'text/html').documentElement.textContent : v || '');
-
-async function gapi(url, ms = 10000) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ms);
-  try {
-    const r = await fetch(url, { signal: c.signal });
-    let d = null;
-    try { d = await r.json(); } catch { d = null; }
-    if (!r.ok) {
-      const reason = d?.error?.errors?.[0]?.reason || d?.error?.status || 'HTTP ' + r.status;
-      const e = new Error(reason);
-      e.reason = reason;
-      e.status = r.status;
-      throw e;
-    }
-    return d;
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-export async function ytCheckKey(key) {
-  await gapi(`${YTA}videos?part=id&id=jNQXAC9IVRw&key=${enc(key)}`);
-  return true;
-}
-
-export async function ytSearch(q, key, max = 12) {
-  const d = await gapi(`${YTA}search?part=snippet&type=video&videoEmbeddable=true&videoCategoryId=10&maxResults=${max}&q=${enc(q)}&key=${enc(key)}`);
-  return (d?.items || []).filter(i => i.id?.videoId).map(i => {
-    const th = i.snippet?.thumbnails || {};
-    return { vid: i.id.videoId, title: decode(i.snippet?.title), channel: decode(i.snippet?.channelTitle), thumb: th.maxres?.url || th.medium?.url || th.high?.url || th.default?.url || '' };
-  });
-}
-
-const OFF = /\b(live|cover|karaoke|instrumental|remix|8d|slowed|sped ?up|reverb|nightcore|reaction|lyrics? video)\b|הופעה|קריוקי|קאבר|רמיקס/i;
-// Finds the official recording of a catalog song; best matches first.
-export async function ytResolve(t, key) {
-  const q = [t.artist, t.title].filter(Boolean).join(' ');
-  const items = await ytSearch(q, key, 6);
-  const wt = norm(t.title), wa = norm(t.artist);
-  const score = (it, i) => {
-    const ti = norm(it.title), ch = norm(it.channel);
-    let s = -i * 0.3;
-    if (/\s-\sTopic$/i.test(it.channel)) s += 4;
-    if (/official audio|audio oficial|אודיו/i.test(it.title)) s += 2;
-    if (wt && ti.includes(wt)) s += 3;
-    if (wa && (ti.includes(wa) || ch.includes(wa))) s += 2;
-    if (OFF.test(it.title) && !OFF.test(t.title || '')) s -= 5;
-    return s;
-  };
-  return items.map((it, i) => [score(it, i), it]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1].vid);
-}
-
-export function ytTrack(it) {
-  let title = it.title || '';
-  let artist = (it.channel || '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
-  title = title
-    .replace(/\s*[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|clip|קליפ|רשמי|\bhd\b|4k|m\/v)[^)\]]*[)\]]/gi, '')
-    .replace(/\s*\|.*$/, '')
-    .trim();
-  const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (m) { artist = m[1].trim(); title = m[2].trim(); }
-  return { id: 'yt' + it.vid, src: 'yt', vid: it.vid, title: title || it.title, artist, album: '', artUrl: it.thumb, duration: 0, link: 'https://www.youtube.com/watch?v=' + it.vid };
 }

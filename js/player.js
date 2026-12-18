@@ -81,13 +81,17 @@ function ytPlayer() {
   return Y.ready;
 }
 
+let tapT = 0;
 function ytStart(autoplay, at) {
   const id = Y.ids[Y.k];
   Y.durSent = false;
+  clearTimeout(tapT);
   try {
     if (autoplay) Y.p.loadVideoById({ videoId: id, startSeconds: at || 0 });
     else Y.p.cueVideoById({ videoId: id, startSeconds: at || 0 });
   } catch (e) { console.warn(e); }
+  // Some phones only start a video after a tap on the video itself.
+  if (autoplay) tapT = setTimeout(() => { if (P.kind === 'yt' && Y.ids[Y.k] === id && (Y.state === -1 || Y.state === 5)) emit('needtap'); }, 3000);
 }
 function ytPollOn() {
   if (Y.poll) return;

@@ -1,45 +1,53 @@
 # Musicov
 
-נגן המוזיקה האישי שלך, בעברית, בעיצוב שחור וזהב.
+פלטפורמת המוזיקה האישית שלך, בעברית: חיפוש וניגון של כמעט כל שיר שיש ב־YouTube, דרך הנגן הרשמי.
 
-- **כל שיר מכל העולם:** חיפוש בקטלוג העולמי, וכל שיר מתנגן במלואו דרך הנגן הרשמי של YouTube (אחרי חיבור חד־פעמי).
-- **השירים שלך:** מוסיפים קבצי MP3, M4A, FLAC, WAV ו־OGG מהטלפון. השם, האמן, העטיפה והמילים נקראים מתוך הקובץ.
-- **פלייליסטים:** עם תמונה משלך, שינוי סדר, אהובים ותור.
-- **מילים:** מילים מסונכרנות שזזות עם השיר, מתוך הקובץ, מקובץ ‎.lrc או מהאינטרנט (LRCLIB).
-- **מוזיקה חופשית:** שירים מלאים מאמנים עצמאיים ב־Audius.
-- **בלי פרסומות של Musicov ובלי חשבון.** הכל נשמר רק במכשיר שלך.
+**האתר:** https://idanabu.github.io/musicov/
+
+- **חיפוש בזמן אמת:** שירים ואמנים מופיעים תוך כדי הקלדה, ותוצאות YouTube (שירים, רמיקסים, הופעות וסטים) נטענות אחרי רגע.
+- **שירים מלאים:** כל שיר מתנגן במלואו דרך הנגן הרשמי של YouTube, כפי שתנאי השימוש של YouTube מחייבים.
+- **גלו לפי סגנון:** ישראלי, מזרחית, טראנס, פסיי־טראנס, סטים של DJ, רמיקסים ועוד. כל סגנון הוא חיפוש חי, לא רשימה קבועה.
+- **חם עכשיו:** השירים הפופולריים ב־YouTube בישראל, והלהיטים של השבוע.
+- **מעבר אוטומטי** לשיר הבא, ערבוב וחזרה.
+- **פלייליסטים ושירים שאהבתי,** עם תמונה משלך לכל פלייליסט.
+- **עטיפות אלבומים אמיתיות** מהקטלוג של Apple, גם לשירים מ־YouTube.
+- **מילים מסונכרנות** כשהן זמינות (LRCLIB, מתוך הקובץ, או קובץ ‎.lrc).
+- **השירים שלך:** ייבוא קבצי MP3, M4A, FLAC, WAV ו־OGG מהטלפון.
+
+Musicov לא מורידה ולא שומרת שירים מ־YouTube. היא ממשק שמתחבר למקורות חיצוניים ומורשים. במכשיר נשמרים רק הפלייליסטים, השירים שאהבת והקבצים שהוספת בעצמך. אין שרת, אין חשבון ואין פרסומות של Musicov.
+
+## חיבור YouTube (פעם אחת, כ־5 דקות)
+
+1. פותחים את [יצירת פרויקט ב־Google Cloud](https://console.cloud.google.com/projectcreate) ומתחברים עם חשבון Google. בפעם הראשונה מאשרים את התנאים.
+2. בשדה **Project name** כותבים `Musicov` ולוחצים **Create**.
+3. פותחים את [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), מוודאים שלמעלה מסומן הפרויקט Musicov, ולוחצים **Enable**.
+4. פותחים את [Credentials](https://console.cloud.google.com/apis/credentials) ← **Create credentials** ← **API key**, ומעתיקים את המפתח (מתחיל ב־`AIza`).
+5. **מומלץ:** לוחצים על שם המפתח. תחת **Application restrictions** בוחרים **Websites** ומוסיפים `https://idanabu.github.io/*`. תחת **API restrictions** בוחרים **Restrict key** ומסמנים **YouTube Data API v3**. לוחצים **Save**.
+6. ב־Musicov: הגדרות ← „חיבור YouTube” ← מדביקים את המפתח ← „שמירה ובדיקה”.
+
+לא צריך כרטיס אשראי. המכסה החינמית היא 10,000 יחידות ביום: חיפוש עולה 100, ושיר שכבר נוגן לא עולה שוב. יוצא בערך 100 חיפושים ביום. המכסה מתחדשת כל יום ב־10:00 שעון ישראל. המפתח נשמר רק במכשיר, לא באתר ולא בקוד.
 
 ## התקנה על הטלפון
-
-פותחים את כתובת האתר של Musicov בטלפון, ואז:
 
 - **אייפון (Safari):** כפתור השיתוף ← „הוספה למסך הבית” ← „הוספה”.
 - **אנדרואיד (Chrome):** תפריט שלוש הנקודות ← „התקנת אפליקציה”.
 
-Musicov נפתחת אחר כך מהאייקון שלה, במסך מלא, ועובדת גם בלי אינטרנט לשירים שהוספת.
+## מה חשוב לדעת על YouTube
 
-## חיבור YouTube לשירים מלאים
+- Musicov לא מציגה פרסומות. YouTube עשוי להציג פרסומות משלו בתוך הנגן שלו, ואסור לחסום אותן לפי תנאי השימוש. מנוי YouTube Premium שמחובר באותו דפדפן מבטל אותן.
+- הנגן של YouTube חייב להיות גלוי כשהשיר מתנגן. כשיוצאים ממסך הנגן מופיע חלון קטן שאפשר לגרור לכל פינה.
+- כשהמסך כבוי, YouTube עוצר את הניגון. הקבצים שלך ממשיכים להתנגן.
+- שירים שבעליהם חסמו הטמעה באתרים אחרים לא יופיעו או יידלגו אוטומטית.
 
-1. פותחים את [Google Cloud](https://console.cloud.google.com/projectcreate) ויוצרים פרויקט (למשל Musicov).
-2. מפעילים את [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) בלחיצה על Enable.
-3. ב־[Credentials](https://console.cloud.google.com/apis/credentials) לוחצים Create credentials ← API key.
-4. ב־Musicov: הגדרות ← „שירים מלאים מ־YouTube” ← מדביקים את המפתח ← „שמירה ובדיקה”.
+## איך זה בנוי
 
-המפתח נשמר רק במכשיר, לא באתר ולא בקוד. זה חינם, עד כ־100 שירים חדשים ביום (שיר שכבר נוגן לא נספר שוב). YouTube עשוי להציג פרסומות משלו בחלק מהשירים, והשיר מתנגן כשהנגן מוצג על המסך, כמו ש־YouTube דורש.
-
-## איך זה עובד
-
-אתר סטטי בלי שרת: HTML, CSS ו־JavaScript רגילים, בלי בנייה. השירים, הפלייליסטים והתמונות נשמרים ב־IndexedDB של הדפדפן, ו־Service Worker שומר את האפליקציה לשימוש בלי אינטרנט.
+אתר סטטי בלי שרת: HTML, CSS ו־JavaScript רגילים, בלי שלב בנייה. הנתונים נשמרים ב־IndexedDB של הדפדפן, ו־Service Worker שומר את האפליקציה לשימוש בלי אינטרנט.
 
 | מקור | בשביל מה |
 | --- | --- |
-| iTunes Search API | חיפוש בקטלוג, עטיפות ופרטי שירים |
-| YouTube Data API + IFrame Player | ניגון שירים מלאים |
-| Audius API | מוזיקה חופשית מלאה |
+| YouTube Data API v3 + IFrame Player | חיפוש, טרנדים וניגון שירים מלאים |
+| iTunes Search API | חיפוש מיידי, אלבומים, אמנים ועטיפות אמיתיות |
+| Apple Music RSS | הלהיטים של השבוע |
 | LRCLIB | מילים |
 
-גופנים: Frank Ruhl Libre,‏ Assistant ו־Great Vibes, ברישיון SIL Open Font License (הקבצים בתיקייה `fonts`).
-
----
-
-**English:** Musicov is a personal Hebrew music player (installable web app). It plays your own audio files, searches the worldwide catalog and plays full songs through the official YouTube embedded player using your own free YouTube Data API key, which stays on your device. No server, no account, and no ads from Musicov.
+גופן: Heebo, ברישיון SIL Open Font License (בתיקייה `fonts`).
