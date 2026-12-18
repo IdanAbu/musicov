@@ -42,10 +42,20 @@ function jsonp(url, ms = 10000) {
 }
 
 /* ---------------- iTunes catalog ---------------- */
+let itMode = (() => { try { return localStorage.getItem('mcv-it') || 'fetch'; } catch { return 'fetch'; } })();
 async function itunes(path) {
   const url = 'https://itunes.apple.com/' + path;
-  try { return await json(url); } catch { return await jsonp(url); }
+  if (itMode === 'jsonp') return jsonp(url, 7000);
+  try { return await json(url, 7000); }
+  catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    itMode = 'jsonp';
+    try { localStorage.setItem('mcv-it', 'jsonp'); } catch { /* private mode */ }
+    return jsonp(url, 7000);
+  }
 }
+// Catalog pictures come in any size: small ones for lists load much faster.
+export const sz = (u, px) => (u ? u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, `/${px}x${px}bb.jpg`) : '');
 const big = u => (u ? u.replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/i, '/600x600bb.jpg') : '');
 
 export function itTrack(r) {
@@ -143,7 +153,7 @@ async function gapi(url, cost, ms = 12000) {
   }
 }
 
-const thumb = th => (th?.maxres?.url || th?.high?.url || th?.medium?.url || th?.default?.url || '');
+const thumb = th => (th?.medium?.url || th?.high?.url || th?.default?.url || '');
 export const isoDur = s => {
   const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s || '');
   return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;

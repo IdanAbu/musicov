@@ -34,18 +34,18 @@ async function artURL(id) {
   return u;
 }
 const artSync = t => (t ? t.artUrl || (t.art && artURLs.get(t.art)) || '' : '');
-function artImg(t) {
+function artImg(t, px = 300) {
   const u = artSync(t);
-  if (u) return `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+  if (u) return `<img src="${esc(net.sz(u, px))}" alt="" loading="lazy" decoding="async">`;
   if (t?.art) return `<img data-art="${esc(t.art)}" alt="" decoding="async">`;
   return '';
 }
 const EQ = '<span class="eq"><b></b><b></b><b></b></span>';
-const artHTML = (t, cls = '') => `<span class="art${cls ? ' ' + cls : ''}">${artImg(t)}${ico('note')}${EQ}</span>`;
+const artHTML = (t, cls = '', px = 0) => `<span class="art${cls ? ' ' + cls : ''}">${artImg(t, px || (/\b(sm|xs)\b/.test(cls) ? 160 : 300))}${ico('note')}${EQ}</span>`;
 const likedArt = (cls = '') => `<span class="art liked${cls ? ' ' + cls : ''}">${ico('heartf')}</span>`;
 const mineArt = (cls = '') => `<span class="art mine${cls ? ' ' + cls : ''}">${ico('note')}</span>`;
 
-function plArt(p, cls = '') {
+function plArt(p, cls = '', px = 300) {
   if (p.cover) return `<span class="art${cls ? ' ' + cls : ''}"><img data-art="${esc(p.cover)}" alt="">${ico('playlist')}</span>`;
   const seen = new Set(), arts = [];
   for (const id of p.items) {
@@ -54,8 +54,8 @@ function plArt(p, cls = '') {
     if (key && !seen.has(key)) { seen.add(key); arts.push(t); }
     if (arts.length === 4) break;
   }
-  if (arts.length === 4) return `<span class="art mosaic${cls ? ' ' + cls : ''}">${arts.map(artImg).join('')}</span>`;
-  if (arts.length) return `<span class="art${cls ? ' ' + cls : ''}">${artImg(arts[0])}${ico('playlist')}</span>`;
+  if (arts.length === 4) return `<span class="art mosaic${cls ? ' ' + cls : ''}">${arts.map(t => artImg(t, px > 300 ? 300 : 160)).join('')}</span>`;
+  if (arts.length) return `<span class="art${cls ? ' ' + cls : ''}">${artImg(arts[0], px)}${ico('playlist')}</span>`;
   return `<span class="art${cls ? ' ' + cls : ''}">${ico('playlist')}</span>`;
 }
 
@@ -97,6 +97,7 @@ async function dropArt(id) {
 /* colors taken from a cover */
 const colorCache = new Map();
 function artColors(src) {
+  src = net.sz(src, 60);
   if (colorCache.has(src)) return colorCache.get(src);
   const pr = new Promise(res => {
     const im = new Image();
@@ -204,12 +205,24 @@ async function ytSearchQ(q, opts = {}) {
   return ycached(ytKeyFor(q, opts), 12 * 3600e3, async () => {
     const r = await net.ytSearch(q, S.set.ytKey, opts);
     const items = r.items.map(net.ytTrack);
-    try {
-      const d = await net.ytDurations(items.map(t => t.vid), S.set.ytKey);
-      for (const t of items) { const x = d.get(t.vid); if (x) t.duration = x.dur; }
-    } catch { /* lengths are optional */ }
+    fillDurations(items);
     return { items, next: r.next };
   });
+}
+function fillDurations(items) {
+  const need = items.filter(t => !t.duration);
+  if (!need.length || !ytReady()) return;
+  net.ytDurations(need.map(t => t.vid), S.set.ytKey).then(d => {
+    for (const t of need) {
+      const x = d.get(t.vid);
+      if (!x) continue;
+      t.duration = x.dur;
+      const rt = S.remote.get(t.id);
+      if (rt && rt !== t) rt.duration = x.dur;
+      for (const el of $$(`.row[data-id="${CSS.escape(t.id)}"] .t2`)) el.textContent = subOf(t);
+    }
+    saveYC();
+  }).catch(() => { /* lengths are optional */ });
 }
 
 function matchVideo(t, list) {
@@ -259,7 +272,7 @@ async function enrichCover(t) {
     }
     const saved = S.tracks.get(t.id);
     if (saved) saveTrack(saved);
-    for (const img of $$(`[data-id="${CSS.escape(t.id)}"] .art > img`)) img.src = c.artUrl;
+    for (const img of $$(`[data-id="${CSS.escape(t.id)}"] .art > img`)) img.src = net.sz(c.artUrl, img.closest('.sm,.qk') ? 160 : 300);
     if (P.track?.id === t.id) { updateTrackUI(); paintNP(P.track); }
   } catch { /* keep the video picture */ }
 }
@@ -536,11 +549,11 @@ function quickTiles() {
   if (favs.length) out.push(`<a class="qk" href="#favs">${likedArt()}<span class="q">שירים שאהבתי</span></a>`);
   if (lib().length) out.push(`<a class="qk" href="#songs">${mineArt()}<span class="q">השירים שלי</span></a>`);
   const pls = [...S.pls.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 4);
-  for (const p of pls) out.push(`<a class="qk" href="#pl-${esc(p.id)}">${plArt(p)}<span class="q" dir="auto">${esc(p.name)}</span></a>`);
+  for (const p of pls) out.push(`<a class="qk" href="#pl-${esc(p.id)}">${plArt(p, '', 160)}<span class="q" dir="auto">${esc(p.name)}</span></a>`);
   const rec = S.recent.map(T).filter(Boolean).slice(0, 8 - out.length);
   if (rec.length) {
     const c = ctx(rec, 'שמעת לאחרונה');
-    rec.forEach((t, i) => out.push(`<div class="qk" data-act="row" data-c="${c}" data-i="${i}" data-id="${esc(t.id)}" role="button" tabindex="0">${artHTML(t)}<span class="q" dir="auto">${esc(t.title)}</span></div>`));
+    rec.forEach((t, i) => out.push(`<div class="qk" data-act="row" data-c="${c}" data-i="${i}" data-id="${esc(t.id)}" role="button" tabindex="0">${artHTML(t, '', 160)}<span class="q" dir="auto">${esc(t.title)}</span></div>`));
   }
   return out.length >= 2 ? `<div class="quick">${out.slice(0, 8).join('')}</div>` : '';
 }
@@ -569,7 +582,7 @@ async function cached(key, ms, fn) {
 const CC = { IL: 'בישראל', US: 'בארצות הברית', GB: 'בבריטניה', FR: 'בצרפת', DE: 'בגרמניה' };
 async function loadHomeOnline() {
   const r = S.route;
-  const jobs = [cached('charts' + net.state.country, 3 * 3600e3, net.charts)];
+  const jobs = [ycached('charts:' + net.state.country, 6 * 3600e3, net.charts)];
   if (ytReady()) jobs.push(ycached('trend:' + net.state.country, 3 * 3600e3, () => net.ytTrending(S.set.ytKey, net.state.country)));
   const [ch, tr] = await Promise.allSettled(jobs);
   if (S.route !== r) return;
@@ -605,10 +618,10 @@ function vLibrary() {
   if (!f || f === 'pl') {
     items.push(lrow('#favs', likedArt(), 'שירים שאהבתי', 'פלייליסט · ' + nSongs(favList().length)));
     if (L.length) items.push(lrow('#songs', mineArt(), 'השירים שלי', 'קבצים מהמכשיר · ' + nSongs(L.length)));
-    for (const p of [...S.pls.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0))) items.push(lrow('#pl-' + p.id, plArt(p), p.name, 'פלייליסט · ' + nSongs(p.items.length)));
+    for (const p of [...S.pls.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0))) items.push(lrow('#pl-' + p.id, plArt(p, '', 160), p.name, 'פלייליסט · ' + nSongs(p.items.length)));
   }
-  if (!f || f === 'ar') for (const a of [...ar.values()].sort((x, y) => coll.compare(x.name, y.name))) items.push(lrow('#ar-' + a.key, artHTML(firstArt(a.tracks), 'round'), a.name, 'אמן'));
-  if (!f || f === 'al') for (const x of [...al.values()].sort((p, q) => coll.compare(p.name, q.name))) items.push(lrow('#al-' + x.key, artHTML(firstArt(x.tracks)), x.name, 'אלבום · ' + x.artist));
+  if (!f || f === 'ar') for (const a of [...ar.values()].sort((x, y) => coll.compare(x.name, y.name))) items.push(lrow('#ar-' + a.key, artHTML(firstArt(a.tracks), 'round', 160), a.name, 'אמן'));
+  if (!f || f === 'al') for (const x of [...al.values()].sort((p, q) => coll.compare(p.name, q.name))) items.push(lrow('#al-' + x.key, artHTML(firstArt(x.tracks), '', 160), x.name, 'אלבום · ' + x.artist));
   h += items.join('') + '</div>';
   if (!S.pls.size && !L.length && !favList().length) h += `<div class="empty"><b>הספרייה עוד ריקה</b><p>שומרים כאן שירים שאוהבים, פלייליסטים ושירים מהטלפון.</p><div class="frm-row" style="justify-content:center"><button type="button" class="pill white" data-act="new-pl">פלייליסט חדש</button><button type="button" class="pill" data-act="add-files">הוספת שירים מהטלפון</button></div></div>`;
   return h + '</div>';
@@ -639,7 +652,7 @@ function vPlaylist(id) {
   const dur = items.reduce((s, t) => s + (t.duration || 0), 0);
   const extra = `<button type="button" class="ib" data-act="pl-add" data-id="${esc(p.id)}" aria-label="הוספת שירים">${ico('pladd')}</button><button type="button" class="ib${S.edit ? ' on' : ''}" data-act="pl-edit" aria-label="עריכת הסדר">${ico(S.edit ? 'check' : 'edit')}</button><button type="button" class="ib" data-act="pl-more" data-id="${esc(p.id)}" aria-label="אפשרויות">${ico('more')}</button>`;
   let h = bar(p.name, 'library', 'הספרייה שלך') + phead({
-    title: p.name, desc: p.desc, coverHTML: plArt(p), coverEdit: true, coverAct: ` data-act="pl-cover" data-id="${esc(p.id)}" aria-label="שינוי תמונת הפלייליסט"`,
+    title: p.name, desc: p.desc, coverHTML: plArt(p, '', 600), coverEdit: true, coverAct: ` data-act="pl-cover" data-id="${esc(p.id)}" aria-label="שינוי תמונת הפלייליסט"`,
     metaHTML: metaBrand(nSongs(items.length) + (dur ? ', ' + fmtLong(dur) : '')), c, extra,
   }) + '<div class="pg">';
   if (!items.length) h += `<div class="empty"><b>בואו נמלא את הפלייליסט</b><button type="button" class="pill white" data-act="pl-add" data-id="${esc(p.id)}">הוספת שירים</button></div>`;
@@ -657,7 +670,7 @@ function vArtist(key) {
   const c = ctx(songs, a.name);
   const albums = [...al.values()].filter(x => x.tracks.some(t => a.tracks.includes(t)));
   const fa = firstArt(a.tracks);
-  let h = bar(a.name, 'library', 'הספרייה שלך') + phead({ title: a.name, coverHTML: artHTML(fa, 'round'), round: true, metaHTML: esc(nSongs(songs.length)) + ' בספרייה', c, extra: ytOn() ? `<button type="button" class="chip" data-act="artist-yt" data-q="${esc(a.name)}">${ico('search')}עוד ב־YouTube</button>` : '' }) + '<div class="pg">';
+  let h = bar(a.name, 'library', 'הספרייה שלך') + phead({ title: a.name, coverHTML: artHTML(fa, 'round', 600), round: true, metaHTML: esc(nSongs(songs.length)) + ' בספרייה', c, extra: ytOn() ? `<button type="button" class="chip" data-act="artist-yt" data-q="${esc(a.name)}">${ico('search')}עוד ב־YouTube</button>` : '' }) + '<div class="pg">';
   h += `<section class="sec" style="margin-top:8px"><h2 class="sh"><span>שירים</span></h2><div class="list">${songs.map((t, i) => row(t, c, i, { sub: t.album || '' })).join('')}</div></section>`;
   if (albums.length) h += shelf('אלבומים', albums.map(x => `<a class="card" href="#al-${x.key}">${artHTML(firstArt(x.tracks))}<span class="t1" dir="auto">${esc(x.name)}</span><span class="t2">${esc(x.year || '')}</span></a>`));
   S.after = () => tintPage(artSync(fa));
@@ -671,7 +684,7 @@ function vAlbum(key) {
   const dur = songs.reduce((s, t) => s + (t.duration || 0), 0);
   const akey = hash(norm(x.artist) || x.artist);
   const fa = firstArt(songs);
-  let h = bar(x.name, 'library', 'הספרייה שלך') + phead({ title: x.name, coverHTML: artHTML(fa), metaHTML: `${x.artist ? `<a href="#ar-${akey}" dir="auto">${esc(x.artist)}</a> · ` : ''}${esc([x.year, nSongs(songs.length), fmtLong(dur)].filter(Boolean).join(', '))}`, c }) + '<div class="pg">';
+  let h = bar(x.name, 'library', 'הספרייה שלך') + phead({ title: x.name, coverHTML: artHTML(fa, '', 600), metaHTML: `${x.artist ? `<a href="#ar-${akey}" dir="auto">${esc(x.artist)}</a> · ` : ''}${esc([x.year, nSongs(songs.length), fmtLong(dur)].filter(Boolean).join(', '))}`, c }) + '<div class="pg">';
   h += `<div class="list">${songs.map((t, i) => row(t, c, i, { num: t.trackNo || i + 1, sub: t.artist !== x.artist ? t.artist : '' })).join('')}</div></div>`;
   S.after = () => tintPage(artSync(fa));
   return h;
@@ -721,7 +734,7 @@ function vSearch() {
   return h;
 }
 const runInstant = debounce(() => doSearch(), 300);
-const runYT = debounce(() => doYT(), 1300);
+const runYT = debounce(() => doYT(), 900);
 function rememberSearch() {
   const q = S.q.trim();
   if (q.length < 2) return;
@@ -736,7 +749,7 @@ async function doSearch() {
   const my = ++S.sq;
   if (!q) { box.innerHTML = searchHome(); hydrate(box); return; }
   if (S.seg === 'lib' || !net.enabled()) { box.innerHTML = libResults(q); hydrate(box); markNow(); return; }
-  if (!$('#sIt')) box.innerHTML = '<div id="sIt"></div><div id="sYt"></div>';
+  if (!$('#sIt')) box.innerHTML = '<div id="sYt"></div><div id="sIt"></div>';
   const it = $('#sIt');
   if (!it.dataset.q) it.innerHTML = '<div class="spin" role="status" aria-label="מחפש"></div>';
   let songs = null;
@@ -775,18 +788,23 @@ function renderYT() {
   const { q, list, next } = S.yt;
   list.forEach(t => S.remote.set(t.id, t));
   const c = ctx(list, 'חיפוש: ' + q);
-  box.innerHTML = `<section class="sec"><h2 class="sh"><span>ב־YouTube</span></h2><p class="sub">שירים, רמיקסים, הופעות וסטים, הכל מתנגן במלואו</p>${list.length ? `<div class="list">${list.map((t, i) => row(t, c, i)).join('')}</div>` : '<p class="sub">לא נמצאו תוצאות ב־YouTube.</p>'}${next ? `<button type="button" class="pill more-btn" data-act="yt-more">עוד תוצאות</button>` : ''}</section>`;
+  box.innerHTML = `<section class="sec" style="margin-top:8px"><h2 class="sh"><span>שירים</span></h2><p class="sub">מ־YouTube: שירים, רמיקסים, הופעות וסטים, הכל במלואו</p>${list.length ? `<div class="list">${list.map((t, i) => row(t, c, i)).join('')}</div>` : '<p class="sub">לא נמצאו תוצאות ב־YouTube.</p>'}${next ? `<button type="button" class="pill more-btn" data-act="yt-more">עוד תוצאות</button>` : ''}</section>`;
   hydrate(box);
   markNow();
+  const hit = S.cache.get('s:' + net.state.country + ':' + q.toLowerCase()), it = $('#sIt');
+  if (hit && it) { it.innerHTML = itResults(q, hit.v); hydrate(it); }
 }
 function itResults(q, songs) {
   if (!songs) return '';
   let h = '';
   songs.forEach(t => S.remote.set(t.id, t));
-  if (songs.length) {
+  const hasYT = S.yt.q === q && S.yt.list.length > 0;
+  if (songs.length && !hasYT) {
     const top = songs.slice(0, 6);
     const c = ctx(top, 'חיפוש: ' + q);
     h += `<section class="sec" style="margin-top:8px"><h2 class="sh"><span>שירים</span></h2>${ytReady() ? '' : `<p class="note">${ico('info')}<span>${ytOn() ? 'המכסה של YouTube להיום נגמרה, אז מתנגן קטע של 30 שניות.' : 'בלי חיבור ל־YouTube מתנגן רק קטע של 30 שניות.'}</span></p>`}<div class="list">${top.map((t, i) => row(t, c, i, { album: true })).join('')}</div></section>`;
+  }
+  if (songs.length) {
     const artists = uniq(songs, t => t.aid).slice(0, 10);
     h += shelf('אמנים', artists.map(t => `<a class="card circ" href="#car-${esc(t.aid)}">${artHTML(t, 'round')}<span class="t1" dir="auto">${esc(t.artist)}</span><span class="t2">אמן</span></a>`));
     const albums = uniq(songs, t => t.cid).slice(0, 12);
@@ -825,7 +843,7 @@ function libResults(q) {
   }
   let h = '';
   if (songs.length) { const c = ctx(songs, 'הספרייה שלך'); h += `<section class="sec" style="margin-top:8px"><h2 class="sh"><span>שירים</span></h2><div class="list">${songs.slice(0, 60).map((t, i) => row(t, c, i, { album: true })).join('')}</div></section>`; }
-  if (arts.length) h += `<section class="sec"><h2 class="sh"><span>אמנים</span></h2><div class="list">${arts.map(a => `<a class="lrow" href="#ar-${a.key}">${artHTML(firstArt(a.tracks), 'round')}<span class="tx"><span class="t1" dir="auto">${esc(a.name)}</span><span class="t2">אמן · ${nSongs(a.tracks.length)}</span></span></a>`).join('')}</div></section>`;
+  if (arts.length) h += `<section class="sec"><h2 class="sh"><span>אמנים</span></h2><div class="list">${arts.map(a => `<a class="lrow" href="#ar-${a.key}">${artHTML(firstArt(a.tracks), 'round', 160)}<span class="tx"><span class="t1" dir="auto">${esc(a.name)}</span><span class="t2">אמן · ${nSongs(a.tracks.length)}</span></span></a>`).join('')}</div></section>`;
   if (albs.length) h += shelf('אלבומים', albs.map(x => `<a class="card" href="#al-${x.key}">${artHTML(firstArt(x.tracks))}<span class="t1" dir="auto">${esc(x.name)}</span><span class="t2" dir="auto">${esc(x.artist)}</span></a>`));
   if (pls.length) h += shelf('פלייליסטים', pls.map(plcard));
   if (lyr.length) { const lt = lyr.map(x => x[0]), c = ctx(lt, 'הספרייה שלך'); h += `<section class="sec"><h2 class="sh"><span>מופיע במילים</span></h2><div class="list">${lyr.map(([t, line], i) => row(t, c, i, { sub: '„' + line.trim() + '”' })).join('')}</div></section>`; }
@@ -876,7 +894,7 @@ function vCatAlbum(cid) {
       const c = ctx(a.tracks, a.name);
       $('.bt').textContent = a.name;
       const dur = a.tracks.reduce((s, t) => s + (t.duration || 0), 0);
-      box.outerHTML = phead({ title: a.name, coverHTML: artHTML({ artUrl: a.artUrl }), metaHTML: `${a.aid ? `<a href="#car-${esc(a.aid)}" dir="auto">${esc(a.artist)}</a>` : `<b dir="auto">${esc(a.artist)}</b>`} · ${esc([a.year, nSongs(a.tracks.length), dur ? fmtLong(dur) : ''].filter(Boolean).join(', '))}`, c }) + `<div class="pg"><div class="list">${a.tracks.map((t, i) => row(t, c, i, { num: t.trackNo || i + 1, sub: t.artist !== a.artist ? t.artist : '' })).join('')}</div></div>`;
+      box.outerHTML = phead({ title: a.name, coverHTML: artHTML({ artUrl: a.artUrl }, '', 600), metaHTML: `${a.aid ? `<a href="#car-${esc(a.aid)}" dir="auto">${esc(a.artist)}</a>` : `<b dir="auto">${esc(a.artist)}</b>`} · ${esc([a.year, nSongs(a.tracks.length), dur ? fmtLong(dur) : ''].filter(Boolean).join(', '))}`, c }) + `<div class="pg"><div class="list">${a.tracks.map((t, i) => row(t, c, i, { num: t.trackNo || i + 1, sub: t.artist !== a.artist ? t.artist : '' })).join('')}</div></div>`;
       hydrate($('#view'));
       markNow();
       tintPage(a.artUrl);
@@ -896,7 +914,7 @@ function vCatArtist(aid) {
       const c = ctx(a.songs, a.name);
       $('.bt').textContent = a.name;
       const face = a.songs[0] || (a.albums[0] && { artUrl: a.albums[0].artUrl }) || {};
-      let h = phead({ title: a.name, coverHTML: artHTML(face, 'round'), round: true, metaHTML: 'אמן', c: a.songs.length ? c : undefined, extra: ytOn() ? `<button type="button" class="chip" data-act="artist-yt" data-q="${esc(a.name)}">${ico('search')}עוד ב־YouTube</button>` : '' }) + '<div class="pg">';
+      let h = phead({ title: a.name, coverHTML: artHTML(face, 'round', 600), round: true, metaHTML: 'אמן', c: a.songs.length ? c : undefined, extra: ytOn() ? `<button type="button" class="chip" data-act="artist-yt" data-q="${esc(a.name)}">${ico('search')}עוד ב־YouTube</button>` : '' }) + '<div class="pg">';
       if (a.songs.length) h += `<section class="sec" style="margin-top:8px"><h2 class="sh"><span>פופולרי</span></h2><div class="list">${a.songs.slice(0, 25).map((t, i) => row(t, c, i, { sub: t.album })).join('')}</div></section>`;
       if (a.albums.length) h += shelf('אלבומים', a.albums.map(x => `<a class="card" href="#cal-${esc(x.cid)}">${artHTML({ artUrl: x.artUrl })}<span class="t1" dir="auto">${esc(x.name)}</span><span class="t2">${esc(x.year)}</span></a>`));
       box.outerHTML = h + '</div>';
@@ -1307,8 +1325,10 @@ function ytSection() {
       <li>פותחים את <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">יצירת פרויקט ב־Google Cloud</a> ומתחברים עם חשבון Google. אם זו הפעם הראשונה, מאשרים את התנאים.</li>
       <li>בשדה Project name כותבים <code>Musicov</code> ולוחצים Create. מחכים כמה שניות עד שהפרויקט נוצר.</li>
       <li>פותחים את <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a>, מוודאים שלמעלה מסומן הפרויקט Musicov, ולוחצים Enable.</li>
-      <li>פותחים את <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, לוחצים למעלה Create credentials ובוחרים API key. נפתח חלון עם המפתח, שמתחיל ב־<code>AIza</code>. מעתיקים אותו.</li>
-      <li>מומלץ, כדי שאף אחד אחר לא ישתמש במפתח: לוחצים על שם המפתח. תחת Application restrictions בוחרים Websites, לוחצים Add ומוסיפים <code>${esc(location.origin)}/*</code>. תחת API restrictions בוחרים Restrict key ומסמנים YouTube Data API v3. לוחצים Save. זה נכנס לתוקף תוך כמה דקות.</li>
+      <li>פותחים את <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, לוחצים Create credentials ובוחרים API key. נפתח חלון Create API key.</li>
+      <li>בחלון הזה: את התיבה הכחולה על Service account מדלגים. בשדה Select API restrictions בוחרים YouTube Data API v3. אם הוא לא ברשימה, חוזרים לצעד 3.</li>
+      <li>לא חובה, אבל מומלץ: תחת Application restrictions בוחרים Websites, לוחצים Add ומוסיפים <code>${esc(location.origin)}/*</code>.</li>
+      <li>לוחצים Create בתחתית החלון ומעתיקים את המפתח, שמתחיל ב־<code>AIza</code>.</li>
       <li>חוזרים לכאן, מדביקים את המפתח בשדה למעלה ולוחצים „שמירה ובדיקה”.</li>
     </ol><p class="about">לא צריך כרטיס אשראי. בחינם יש 10,000 יחידות ביום: חיפוש עולה 100, ושיר שכבר נוגן לא עולה שוב. יוצא בערך 100 חיפושים ביום, והמכסה מתחדשת כל יום ב־10:00 בבוקר שעון ישראל.</p></details>`;
 }
@@ -1351,6 +1371,7 @@ async function settings(focus) {
       closeSheet();
       toast('YouTube מחובר! עכשיו אפשר לחפש ולנגן כל שיר', 4500);
       render();
+      player.warm();
     } catch (e) {
       const r = String(e?.reason || '');
       toast(/quota/i.test(r) ? 'המכסה של המפתח נגמרה להיום. נסה שוב מחר' : /referer|blocked|forbidden/i.test(r) || e?.status === 403 ? 'המפתח חסום לאתר הזה. בדוק שבהגבלת האתרים כתוב ' + location.origin + '/*' : e?.status ? 'המפתח לא עבד. בדוק שהעתקת אותו במלואו ושהפעלת את YouTube Data API v3' : 'לא הצלחנו לבדוק את המפתח. צריך חיבור לאינטרנט', 7000);
@@ -1441,7 +1462,8 @@ function updatePlayState() {
 function updateNote() {
   const t = P.track, note = $('#npNote');
   let h = '';
-  if (t && P.kind === 'yt') { const v = player.ytId(); h = `מתנגן מ־YouTube${v ? ` · <a href="https://www.youtube.com/watch?v=${encodeURIComponent(v)}" target="_blank" rel="noopener">פתיחה ב־YouTube</a>` : ''}`; }
+  if (t && P.kind === 'yt' && S.tapHint && !player.playing()) h = '<b>הקש על הווידאו כדי להתחיל.</b> אחרי הפעם הראשונה השירים יתחילו לבד.';
+  else if (t && P.kind === 'yt') { const v = player.ytId(); h = `מתנגן מ־YouTube${v ? ` · <a href="https://www.youtube.com/watch?v=${encodeURIComponent(v)}" target="_blank" rel="noopener">פתיחה ב־YouTube</a>` : ''}`; }
   else if (t && P.preview) h = `קטע של 30 שניות${S.sandbox ? '' : ' · <button type="button" data-act="yt-setup">לשמוע את השיר המלא</button>'}`;
   note.hidden = !h;
   note.innerHTML = h;
@@ -1480,11 +1502,11 @@ function updateTrackUI() {
   mini.hidden = !t;
   document.body.classList.toggle('has-mini', !!t);
   if (!t) { if (S.np) closeNP(); return; }
-  $('#mArt').outerHTML = `<span class="art sm" id="mArt">${artImg(t)}${ico('note')}</span>`;
+  $('#mArt').outerHTML = `<span class="art sm" id="mArt">${artImg(t, 160)}${ico('note')}</span>`;
   $('#mT').textContent = t.title || 'ללא שם';
   $('#mA').textContent = t.artist || '';
-  $('#npArt').innerHTML = artHTML(t);
-  $('#npArtS').outerHTML = `<span class="art sm" id="npArtS">${artImg(t)}${ico('note')}</span>`;
+  $('#npArt').innerHTML = artHTML(t, '', 600);
+  $('#npArtS').outerHTML = `<span class="art sm" id="npArtS">${artImg(t, 160)}${ico('note')}</span>`;
   for (const id of ['npT', 'npT2']) $('#' + id).textContent = t.title || 'ללא שם';
   for (const id of ['npA', 'npA2']) $('#' + id).textContent = t.artist || '';
   $('#npCtx').textContent = S.playName || 'Musicov';
@@ -1681,7 +1703,12 @@ player.on((type, x) => {
     updateNote();
     placeYT(S.np ? 60 : 0);
     if (S.np && S.mode === 'ly') { S.lyFor = null; renderLyrics(); }
-  } else if (type === 'state') { updatePlayState(); kickRaf(); saveSessionSoon(); }
+  } else if (type === 'state') {
+    updatePlayState();
+    kickRaf();
+    saveSessionSoon();
+    if (S.tapHint && player.playing()) { S.tapHint = false; updateNote(); }
+  }
   else if (type === 'time') updateTime();
   else if (type === 'meta') {
     updateTime();
@@ -1690,7 +1717,11 @@ player.on((type, x) => {
   } else if (type === 'queue' || type === 'mode') { if (S.np && S.mode === 'q') renderQueue(); updateModes(); saveSessionSoon(); }
   else if (type === 'error') toast(x?.src && x.src !== 'local' && x.src !== 'demo' ? 'השיר הזה לא זמין לניגון כאן, עוברים לבא' : 'לא הצלחנו לנגן את השיר הזה');
   else if (type === 'blocked') toast('הדפדפן חסם ניגון אוטומטי. לחץ על נגן.');
-  else if (type === 'needtap') toast('לחץ על הווידאו כדי להתחיל לנגן', 4500);
+  else if (type === 'needtap') {
+    S.tapHint = true;
+    if (!S.np) openNP(); else updateNote();
+    toast('הקש פעם אחת על הווידאו כדי להתחיל', 4500);
+  }
   else if (type === 'start') {
     S.recent = [x.id, ...S.recent.filter(id => id !== x.id)].slice(0, 40);
     if (!S.tracks.has(x.id)) S.remote.set(x.id, x);
@@ -1698,6 +1729,8 @@ player.on((type, x) => {
     const saved = S.tracks.get(x.id);
     if (saved) { saved.plays = (saved.plays || 0) + 1; saved.last = Date.now(); saveTrack(saved); }
     if (x.src === 'yt') enrichCover(x);
+    const nx = P.queue[P.i + 1];
+    if (nx && nx.src === 'itunes' && ytReady() && !ytMap.has(nx.id) && !S.tracks.get(nx.id)?.vids?.length) ytFor(nx).catch(() => {});
   }
 });
 setInterval(() => { if (player.playing()) saveSession(); }, 10000);
@@ -1895,6 +1928,16 @@ function bindStatic() {
   addEventListener('pointerdown', () => player.unlock(), { once: true, capture: true });
   addEventListener('online', () => { if (S.route === 'search' || S.route === 'home') render(); });
   addEventListener('resize', debounce(() => placeYT(), 120));
+  // After typing, phones can leave the screen pushed up with an empty strip at the bottom: put it back.
+  const settle = () => {
+    const a = document.activeElement;
+    if (a && a.matches('input:not([type=range]),textarea,select')) return;
+    if (scrollY || scrollX) scrollTo(0, 0);
+    for (const el of [$('#root'), $('#app')]) if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; }
+  };
+  document.addEventListener('focusout', () => setTimeout(settle, 150));
+  for (const el of [$('#root'), $('#app')]) el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }, { passive: true });
+  visualViewport?.addEventListener('resize', debounce(settle, 200));
   // the YouTube window can be dragged to any corner
   const yt = $('#yt'), ybar = $('.yt-bar', yt);
   let drag = null;
@@ -1957,8 +2000,11 @@ async function start() {
   addEventListener('hashchange', route);
   route();
   updateModes();
+  if (ytOn()) setTimeout(() => player.warm(), 1200);
   if (!store.persistent) toast('האחסון בדפדפן לא זמין, השירים שלך יישמרו רק עד סגירת הדף', 6000);
   if (!S.sandbox && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    const hadCtl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !player.playing() && !S.reloaded) { S.reloaded = true; location.reload(); } });
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 }

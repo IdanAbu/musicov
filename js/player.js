@@ -91,7 +91,7 @@ function ytStart(autoplay, at) {
     else Y.p.cueVideoById({ videoId: id, startSeconds: at || 0 });
   } catch (e) { console.warn(e); }
   // Some phones only start a video after a tap on the video itself.
-  if (autoplay) tapT = setTimeout(() => { if (P.kind === 'yt' && Y.ids[Y.k] === id && (Y.state === -1 || Y.state === 5)) emit('needtap'); }, 3000);
+  if (autoplay) tapT = setTimeout(() => { if (P.kind === 'yt' && Y.ids[Y.k] === id && (Y.state === -1 || Y.state === 5)) emit('needtap'); }, 1600);
 }
 function ytPollOn() {
   if (Y.poll) return;
@@ -123,6 +123,18 @@ const ytTime = () => { try { return Y.p?.getCurrentTime?.() || 0; } catch { retu
 const ytDur = () => { try { return Y.p?.getDuration?.() || 0; } catch { return 0; } };
 const ytPaused = () => !(Y.state === 1 || Y.state === 3);
 export const ytId = () => (P.kind === 'yt' ? Y.ids[Y.k] || null : null);
+// Load the YouTube player ahead of time so the first song starts without waiting for it.
+export function warm() {
+  if (Y.ready) return;
+  const box = document.getElementById('yt');
+  if (!box) return;
+  box.hidden = false;
+  box.classList.add('warm');
+  ytPlayer().catch(() => {}).finally(() => {
+    box.classList.remove('warm');
+    if (P.kind !== 'yt') box.hidden = true;
+  });
+}
 function ytStop() {
   ytPollOff();
   try { Y.p?.stopVideo?.(); } catch { /* ignore */ }
